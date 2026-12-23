@@ -24,6 +24,10 @@ phone (any touch screen) the simulation's keys are buttons along the bottom of t
 **Local**, **Wider**, **Nearer**, **Oldest**, **Eyes**, **Mute**, **Setup** and **End**, with
 **More** paging through them. They show only on a touch screen, below the board, never over it.
 
+On arcade, the page also announces how far a visit got, as an `arcade:reached` event that arcade
+counts without saying who: `sim-started` (a simulation was started), `animal-added` (an animal was
+added to it), `ticks-100` (a simulation ran for 100 ticks) and `all-died` (everything in it died).
+
 The game starts in 3D, drawn with [Strata](https://github.com/Preponderous-Software/strata), as
 on the desktop (the 3D view, about 1.3 MB, loads alongside the game). The **2D** button in the
 top-right corner switches to the 2D view, and **3D** back, on any screen and in the middle of a
