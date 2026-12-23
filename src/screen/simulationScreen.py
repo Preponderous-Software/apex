@@ -3,6 +3,7 @@ import os
 import sys
 import pygame
 
+import arcade
 from entity.chicken import Chicken
 from entity.cow import Cow
 from entity.fox import Fox
@@ -20,6 +21,10 @@ from ui.clickableGraphik import surfaceOffset
 from ui.textAlertDrawTool import TextAlertDrawTool
 from ui.textAlertFactory import TextAlertFactory
 
+# the keys that add an animal to the simulation
+ANIMAL_KEYS = (pygame.K_c, pygame.K_p, pygame.K_k, pygame.K_w, pygame.K_f, pygame.K_b)
+# the tick at which a simulation has been watched for a while (arcade's "ticks-100")
+WATCHED_TICKS = 100
 # Under PAUSED: how to carry on, so a held simulation never looks stuck
 PAUSED_HINT = "press Space or Esc to resume"
 # PAUSED (50 points) and its hint (24 points, 45 pixels lower) are centred on the window; a
@@ -221,6 +226,8 @@ class SimulationScreen:
             
             if not self.__paused:
                 self.simulation.numTicks += 1
+                if self.simulation.numTicks == WATCHED_TICKS:
+                    arcade.reached("ticks-100")
             
             if self.__paused:
                 x, y = self.__graphik.gameDisplay.get_size()
@@ -231,6 +238,7 @@ class SimulationScreen:
                 if self.simulation.getNumLivingEntities() == 0:
                     await asyncio.sleep(1)
                     self.simulation.cleanup()
+                    arcade.reached("all-died")
                     if self.__config.randomizeGridSizeUponRestart:
                         self.__config.randomizeGridSize()
                         self.__config.randomizeGrassGrowTime()
@@ -250,6 +258,7 @@ class SimulationScreen:
         self.simulation.placeInitialEntitiesInEnvironment()
         self.simulation.environment.printInfo()
         self.__initializeCaption()
+        arcade.reached("sim-started")
 
     # private methods --------------------------------------------------------
     # Re-creates the game display so that it matches the current fullscreen setting, and points
@@ -449,6 +458,8 @@ class SimulationScreen:
 
     # Defines the controls of the application.
     def __handleKeyDownEvent(self, key):
+        if key in ANIMAL_KEYS:
+            arcade.reached("animal-added")
         if key == pygame.K_d:
             if self.__debug == True:
                 self.__debug = False
