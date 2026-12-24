@@ -49,6 +49,7 @@ buttonArea()).
 
 import asyncio
 import copy
+import math
 import time
 import traceback
 from dataclasses import replace
@@ -83,6 +84,8 @@ CONTROLS_SECONDS = 8.0
 LAYOUT_MIN_WIDTH, LAYOUT_MIN_HEIGHT = 640, 720
 # A 3D button is at least this big to tap where there is room (touchButtons)
 MIN_TAP = 40
+# On a touch screen, setup's - and + buttons are at least this many CSS pixels
+TAP_CSS = 44
 # the HUD's caption, top right (moved left of the page's 2D/3D button)
 CAPTION_TOP = 12
 # what is drawn keeps this far from the 2D/3D button
@@ -362,6 +365,11 @@ class WebApex(Apex):
                 print("Warning: could not fit the canvas to the page: " + str(error))
         return self.screen2D.subsurface((left, top, width, height))
 
+    def sizeSetupButtons(self, cssPerPixel):
+        """Setup's - and + at TAP_CSS on a touch screen, drawn on a surface
+        each of whose pixels is `cssPerPixel` CSS pixels on the page."""
+        self.setupScreen.minTap = math.ceil(TAP_CSS / cssPerPixel) if self.touch else 0
+
     def keysShown(self):
         """The keys are the simulation's: shown while it is on screen."""
         return self.currentScreen is self.simulationScreen
@@ -488,6 +496,8 @@ class WebApex(Apex):
 
     async def run3D(self):
         while True:
+            if self.screen2D is not None:
+                self.sizeSetupButtons(self.scale2D()[0])
             self.drawTouchKeys2D()
             self.update3D()
             await asyncio.sleep(FRAME_SECONDS)
@@ -581,10 +591,13 @@ class WebApex(Apex):
         screen = self.currentScreen
         graphik = screen.graphik
         screen.graphik = recorder
+        minTap = self.setupScreen.minTap
+        self.sizeSetupButtons(scale)
         try:
             items = drawScreen(screen, recorder)
         finally:
             screen.graphik = graphik
+            self.setupScreen.minTap = minTap
         items = buttonsClearOfButton(touchButtons(scaleItems(items, scale), view.width), self.keepClear)
         self.menuButtons = [item for item in items if isinstance(item, UiButton)]
         return items

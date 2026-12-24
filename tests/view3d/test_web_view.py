@@ -22,6 +22,8 @@ from preponderous.graphik.grid3d import Unavailable  # noqa: E402
 from preponderous.graphik.grid3d import web as grid3dweb  # noqa: E402
 
 from screen.screenType import ScreenType  # noqa: E402
+from screen.setupScreen import SetupScreen  # noqa: E402
+from simulation.config import Config  # noqa: E402
 from strata_view import web  # noqa: E402
 from strata_view.keys import STRATA_CONTROLS_HINT, WEB_CONTROLS_HINT  # noqa: E402
 from strata_view.web import WebApex, compactStats, layoutScale, touchButtons, unavailableMessage  # noqa: E402
@@ -976,3 +978,41 @@ def test_a_location_opened_while_paused_keeps_clear_of_the_paused_box(tmp_path, 
         assert fitsWindow(page, PHONE)
     finally:
         pygame.quit()
+
+
+@pytest.mark.parametrize("size", [(390, 664), (844, 390)])
+def test_setup_minus_and_plus_are_finger_sized_and_clear_of_their_labels(size):
+    game = WebApex.__new__(WebApex)
+    game.touch = True
+    scale = layoutScale(*size)
+    recorder = web.RecordingGraphik(size[0] / scale, size[1] / scale)
+    game.setupScreen = SetupScreen(recorder, Config())
+    pygame.font.init()
+    game.sizeSetupButtons(scale)
+    items = web.drawScreen(game.setupScreen, recorder)
+    buttons = [item for item in items if isinstance(item, UiButton)]
+    steppers = [button for button in buttons if button.text in ("-", "+")]
+
+    assert len(steppers) == 6
+    for button in steppers:
+        assert min(button.width, button.height) * scale >= 44
+        for other in buttons:
+            if other is not button:
+                assert not (button.x < other.x + other.width and other.x < button.x + button.width
+                            and button.y < other.y + other.height and other.y < button.y + button.height)
+    for label in [item for item in items if isinstance(item, UiText) and ":" in item.text]:
+        half = pygame.font.Font(None, 30).size(label.text)[0] / 2
+        row = [button for button in steppers if button.y < label.y < button.y + button.height]
+        assert len(row) == 2
+        assert row[0].x + row[0].width < label.x - half and label.x + half < row[1].x
+
+
+def test_a_newer_alert_replaces_one_it_covers_in_3d():
+    from strata_view.hud import newestAlerts
+    from strata_view.ui import UiRect
+
+    def alert(x, y, text):
+        return [UiRect(x, y, 250, 100, (255, 255, 255)), UiText(text, x + 120, y + 20, 20, (0, 0, 0))]
+
+    old, apart, new = alert(0, 0, "old"), alert(400, 0, "apart"), alert(20, 40, "new")
+    assert newestAlerts(old + apart + new) == apart + new
