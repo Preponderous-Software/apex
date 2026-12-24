@@ -93,6 +93,30 @@ def pausedBox(width):
     return boxWidth, hintSize
 
 
+def newestAlerts(items):
+    """Location alerts as the 2D screen drew them (each a UiRect, then its
+    lines, oldest first) without any whose box a newer one's overlaps. In 2D
+    the newer box paints over the older; the 3D view draws all text above all
+    panels, so both alerts' lines would show through each other."""
+    groups = []
+    for item in items:
+        if isinstance(item, UiRect) or not groups:
+            groups.append([item])
+        else:
+            groups[-1].append(item)
+
+    def overlap(a, b):
+        return (isinstance(a, UiRect) and isinstance(b, UiRect)
+                and a.x < b.x + b.width and b.x < a.x + a.width
+                and a.y < b.y + b.height and b.y < a.y + a.height)
+
+    shown = []
+    for group in reversed(groups):
+        if not any(overlap(group[0], newer[0]) for newer in shown):
+            shown.append(group)
+    return [item for group in reversed(shown) for item in group]
+
+
 def alertsClearOf(items, area, height, gap=8):
     """Location alerts as the 2D screen drew them (each a UiRect, then its
     lines) with any whose box covers `area` (x, y, width, height: the PAUSED
@@ -156,7 +180,7 @@ def simulationHud(width, height, caption, paused, statsItems=(), alertItems=(), 
         boxWidth, _ = pausedBox(width)
         alertItems = alertsClearOf(alertItems, (width / 2 - boxWidth / 2, height / 2 - 30, boxWidth,
                                                 60 + PAUSED_HINT_LINE), height)
-    alertLabels, alertPanels = overlayFrom(alertItems)
+    alertLabels, alertPanels = overlayFrom(newestAlerts(alertItems))
     labels += alertLabels
     panels += alertPanels
     lines = []

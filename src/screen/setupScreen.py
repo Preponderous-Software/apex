@@ -14,6 +14,9 @@ class SetupScreen:
         self.config = config
         self.nextScreen = ScreenType.SIMULATION_SCREEN
         self.changeScreen = False
+        # On a touch screen, the least size of the - and + buttons, in this surface's pixels
+        # (strata_view/web.py works out 44 CSS pixels); 0 is the mouse layout.
+        self.minTap = 0
 
     def switchToSimulationScreen(self):
         self.nextScreen = ScreenType.SIMULATION_SCREEN
@@ -73,11 +76,29 @@ class SetupScreen:
         # each setting is named in words, not by its config field: grid size is the tiles along a
         # side, grass per tile how many grass entities each tile starts with (grassFactor), and
         # grass regrowth the ticks eaten grass takes to grow back (grassGrowTime)
-        self.drawIntegerConfigOptionSetter(x, y, "grid size", self.config.gridSize, self.decreaseGridSize, self.increaseGridSize)
-        
-        self.drawIntegerConfigOptionSetter(x, y - 150, "grass per tile", self.config.grassFactor, self.decreaseGrassFactor, self.increaseGrassFactor)
-        
-        self.drawIntegerConfigOptionSetter(x, y - 300, "grass regrowth (ticks)", self.config.grassGrowTime, self.decreaseGrassGrowTime, self.increaseGrassGrowTime)
+        # in this order: grid size at the bottom, then grass per tile, then grass regrowth
+        settings = [
+            ("grid size", self.config.gridSize, self.decreaseGridSize, self.increaseGridSize),
+            ("grass per tile", self.config.grassFactor, self.decreaseGrassFactor, self.increaseGrassFactor),
+            ("grass regrowth (ticks)", self.config.grassGrowTime, self.decreaseGrassGrowTime, self.increaseGrassGrowTime),
+        ]
+        for index, setting in enumerate(settings):
+            if self.minTap > 0:
+                self.drawTouchConfigOptionSetter(x, y, 2 - index, *setting)
+            else:
+                self.drawIntegerConfigOptionSetter(x, y - 150 * index, *setting)
+
+    # A setting on one row for a finger: - on the left of its name and + on the right, each
+    # minTap pixels square. The rows are the buttons' height apart, about the middle of the
+    # screen (a little below it, to clear the main menu button).
+    def drawTouchConfigOptionSetter(self, x, y, row, configOptionName, configOptionValue, decreaseFunction, increaseFunction):
+        size = self.minTap
+        middle = y / 2 + 8 + (row - 1) * (size + 4)
+        reach = min(x / 2 - size - 8, 240)  # from the middle of the screen to each button
+        self.graphik.drawText(configOptionName + ": " + str(configOptionValue), x / 2, middle, 30, (255, 255, 255))
+        for label, xpos, function in (("-", x / 2 - reach - size, decreaseFunction),
+                                      ("+", x / 2 + reach, increaseFunction)):
+            self.graphik.drawButton(xpos, middle - size / 2, size, size, (255, 255, 255), (0, 0, 0), 30, label, function)
     
     def drawIntegerConfigOptionSetter(self, x, y, configOptionName, configOptionValue, decreaseFunction, increaseFunction):
         # given x and y, draw text and buttons next to the text
